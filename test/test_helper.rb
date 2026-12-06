@@ -11,7 +11,8 @@ require "miau"
 
 require "combustion"
 Combustion.path = "test/internal"
-Combustion.initialize! :active_record
+#Combustion.initialize! :active_record
+Combustion.initialize! :all
 
 require "minitest/autorun"
 require "rails/test_help"

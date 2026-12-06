@@ -424,6 +424,7 @@ class PostsPolicy < ApplicationPolicy
     resource.user == user
   end
 end
+~~~
 
 All registered conditions must return truthy values
 for authorization to succeed.

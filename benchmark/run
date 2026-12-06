@@ -1,0 +1,8 @@
+#!/bin/bash
+
+set -x
+ruby benchmark/authorization.rb
+ruby benchmark/policy_execution.rb
+ruby benchmark/policy_conditions.rb
+ruby benchmark/allocation.rb
+ruby benchmark/action_validation.rb
