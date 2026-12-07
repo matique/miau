@@ -5,19 +5,19 @@ class OrdersControllerTest < ActionDispatch::IntegrationTest
     @order = Order.create!(name: "Name", qty: 123)
   end
 
-  def test_new
-    out, _err = capture_io do
-      get new_order_url
-    end
+  test "new" do
+    out, _err = capture_io { get new_order_url }
 
     assert_response :success
     assert_equal "controller\nnew\n", out
   end
 
-  def test_create
+  test "create" do
     out, _err = capture_io do
       assert_difference("Order.count") do
-        post orders_url, params: {order: {name: @order.name, qty: 234}}
+        post orders_url, params: {
+          order: {name: @order.name, qty: 234}
+        }
       end
     end
 
@@ -25,16 +25,18 @@ class OrdersControllerTest < ActionDispatch::IntegrationTest
     assert_equal "controller\n", out
   end
 
-  def test_update
+  test "update" do
     out, _err = capture_io do
-      patch order_url(@order), params: {order: {name: @order.name}}
+      patch order_url(@order), params: {
+        order: {name: @order.name}
+      }
     end
 
     assert_redirected_to order_url(@order)
     assert_equal "controller\n", out
   end
 
-  def test_destroy
+  test "destroy" do
     out, _err = capture_io do
       assert_difference("Order.count", -1) do
         delete order_url(@order)
