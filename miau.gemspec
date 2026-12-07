@@ -1,16 +1,18 @@
-# frozen_string_literal: true
-
 require_relative "lib/miau/version"
 
 Gem::Specification.new do |s|
   s.name = "miau"
   s.version = Miau::VERSION
   s.platform = Gem::Platform::RUBY
-  s.summary = %(Simple and lightweight authorization solution for Rails.)
+  s.summary = "A simple, lightweight authorization gem for Ruby on Rails."
 
   s.description = <<~EOS
-    MIAU (MIcro AUthorization) provides some helpers which
-    raises an exception if a given user violates a policy.
+    MIAU (MIcro AUthorization) provides
+    a lightweight, convention-driven authorization gem
+    inspired by Pundit and Banken.
+
+    Define authorization rules using plain Ruby policy classes,
+    without introducing unnecessary complexity, configuration, or magic.
   EOS
 
   s.authors = ["Dittmar Krall"]
@@ -18,15 +20,10 @@ Gem::Specification.new do |s|
   s.homepage = "https://github.com/matique/miau"
   s.license = "MIT"
 
-  # s.files = `git ls-files`.split("\n")
-  s.files = Dir["lib/**/*"]
-  s.extra_rdoc_files = Dir["README.md", "MIT-LICENSE"]
+  s.files = Dir["lib/**/*", "README.md", "CHANGELOG.md", "MIT-LICENSE"]
 
   s.require_paths = ["lib"]
-  s.required_ruby_version = ">= 3"
 
-  s.add_dependency "listen"
-  s.add_development_dependency "combustion"
-  s.add_development_dependency "minitest"
-  s.add_development_dependency "ricecream"
+  s.required_ruby_version = ">= 3.4"
+  s.add_dependency "rails", ">= 8.1"
 end
