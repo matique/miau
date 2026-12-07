@@ -51,7 +51,7 @@ bundle install
 
 ### 1. Include Miau
 
-Include the *Miau* module in your ApplicationController:
+Include the *Miau* module in your `ApplicationController`:
 
 ~~~ruby
 # app/controllers/application_controller.rb
