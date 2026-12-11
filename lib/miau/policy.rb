@@ -1,14 +1,15 @@
 module Miau
   private
 
-  def perform_authorization(resource, controller, action)
+  def perform_authorization(resource, controller, action, context_action: action)
     policy_class = resolve_policy(controller)
 
     PolicyRun.execute(
       miau_user,
       resource,
       policy_class.new,
-      action
+      action,
+      context_action:
     )
   end
 

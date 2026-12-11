@@ -1,6 +1,6 @@
 module Miau
   class PolicyRun
-    def self.execute(user, resource, policy, action)
+    def self.execute(user, resource, policy, action, context_action: action)
       action = normalize_action(action)
 
       unless policy_action?(policy, action)
@@ -9,7 +9,7 @@ module Miau
 
       policy.user = user
       policy.resource = resource
-      policy.action = action
+      policy.action = context_action
 
       !!policy.public_send(action)
     end

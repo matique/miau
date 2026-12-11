@@ -23,7 +23,18 @@ module Miau
   end
 
   def authorize_controller!
-    authorize!(action: :controller)
+    controller, action = miau_context
+    bool = perform_authorization(
+      nil,
+      controller,
+      :controller,
+      context_action: action
+    )
+    unless bool
+      raise_authorization(controller, action)
+    end
+
+    @_miau_authorization_performed = true
   end
 
   def verify_authorized

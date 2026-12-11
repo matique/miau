@@ -14,7 +14,7 @@ group :test do
 end
 
 group :development do
-  gem "cuco"
+  gem "cuco", require: false
   gem "standard", require: false
 end
 

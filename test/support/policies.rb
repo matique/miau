@@ -50,3 +50,14 @@ end
 class ModulePostsPolicy < ApplicationPolicy
   include SharedPolicyMethods
 end
+
+class UsersPolicy < ApplicationPolicy
+  class << self
+    attr_accessor :last_action
+  end
+
+  def controller
+    self.class.last_action = action
+    true
+  end
+end
