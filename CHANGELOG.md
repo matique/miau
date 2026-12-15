@@ -5,6 +5,15 @@
 ### Breaking
 - `authorized?` renamed `allowed?`.
 
+The `authorize?` method has been renamed to `allowed?`
+to better distinguish optional permission checks
+from enforced authorization.
+
+`allowed?` evaluates a policy and returns a boolean
+without raising an exception when access is denied.
+It is intended for conditional checks,
+such as controlling the visibility of elements in views.
+
 ### Added
 - Support for multiple authorization conditions.
 - Explicit policy and action context.

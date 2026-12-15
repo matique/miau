@@ -1,8 +1,10 @@
 #!/bin/bash
 
 set -x
+
+ruby benchmark/allocations.rb
 ruby benchmark/authorization.rb
+ruby benchmark/conditions.rb
+ruby benchmark/context.rb
+ruby benchmark/method_validation.rb
 ruby benchmark/policy_execution.rb
-ruby benchmark/policy_conditions.rb
-ruby benchmark/allocation.rb
-ruby benchmark/action_validation.rb

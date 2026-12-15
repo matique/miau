@@ -20,7 +20,7 @@ No complicated DSL. No unnecessary abstractions. Just Ruby.
 - **Simple API:** Two main helpers, `authorize!` and `allowed?`.
 - **Plain Ruby policies:** Authorization rules are ordinary Ruby methods.
 - **Convention over configuration:** Policies and authorization actions
-  are the current controller and request.
+  are inferred from the current controller and request.
 - **Flexible authorization:** Authorize individual resources
   or entire controllers.
 - **Reusable rules:** Share authorization conditions
@@ -82,7 +82,7 @@ class PostsPolicy < ApplicationPolicy
   end
 
   def update
-    user.admin? && resource.published?
+    user.admin? || resource.published?
   end
 
   def destroy
@@ -115,10 +115,10 @@ class PostsController < ApplicationController
 end
 ~~~
 
-By default, *Miau* automatically determines:
+By default, *Miau* automatically determines the authorization context:
 
 - The policy from the current controller (`params[:controller]`).
-- The authorization method from the current action (`params[:action]`).
+- The authorization action from the current action (`params[:action]`).
 - The current user from the configured user provider (`miau_user`).
 - The resource from the object passed to authorize!.
 
@@ -130,16 +130,43 @@ PostsPolicy.new.update
 ~~~
 
 The policy receives the current `user`, `resource`, and `action`
-before its authorization method is executed.
+before its authorization action is executed.
 
 If the policy method returns false,
 *Miau* raises `Miau::NotAuthorizedError`.
 
-If the policy is missing, invalid, or the authorization method
+If the policy is missing, invalid, or the authorization action
 cannot be found,
 *Miau* raises `Miau::NotDefinedError`.
 
-### 4. Check authorization in views
+### 4. Authorization lifecycle
+
+~~~ruby
+HTTP Request
+     |
+     v
+PostsController#update
+     |
+     v
+authorize!(@post)
+     |
+     v
+PostsPolicy.new
+     |
+     v
+Assign user, resource, action
+     |
+     v
+PostsPolicy#update
+     |
+     +------ true ------> Continue
+     |
+     +------ false -----> NotAuthorizedError
+     |
+     +------ undefined -> NotDefinedError
+~~~
+
+### 5. Check authorization in views
 
 Use `allowed?` to conditionally display content:
 
@@ -162,64 +189,54 @@ and undefined authorization actions raise `Miau::NotDefinedError`.
 
 **Important**: `allowed?` does not mark authorization as performed.
 It is intended for conditional checks,
-not as a replacement for controller authorization.
+not as a replacement for server-side authorization.
 
-### 5. Define the base policy
+### 6. Define the base policy
 
-*Miau* includes `ApplicationPolicy` base class to provide
-a common interface for your application-specific policies.
+*Miau* provides `ApplicationPolicy` as the base class
+for application policies.
+
+You don't need to define it yourself.
+
+All application policies should inherit from it:
 
 ~~~ruby
-# app/policies/application_policy.rb
-
-class ApplicationPolicy
-  attr_accessor :user, :resource, :action
-
+class PostsPolicy < ApplicationPolicy
   # ...
 end
 ~~~
-
-Your application-specific policies inherit from this class.
 
 ## Internals
 
 ### Current user
 
-*Miau* retrieves the current user through the `miau_user`.
+*Miau* expects applications to provide the current user through
+the `miau_user` method.
 
-By default:
-
-~~~ruby
-def miau_user
-  current_user
-end
-~~~
-
-Override this method if your application uses
-a different authentication mechanism:
+Implement this method in your `ApplicationController`:
 
 ~~~ruby
-# app/controllers/application_controller.rb
-
 class ApplicationController < ActionController::Base
   include Miau
 
   def miau_user
     current_user
   end
-
 end
 ~~~
+
+The method should return the currently authenticated user.
+Adapt its implementation to your application's authentication mechanism.
 
 ### Policy and action inference
 
 *Miau* follows Rails conventions to determine which policy
-and authorization method to use.
+and authorization action to use.
 
 By default:
 
 - The policy is inferred from `params[:controller]`.
-- The authorization method is inferred from `params[:action]`.
+- The authorization action is inferred from `params[:action]`.
 
 For example:
 
@@ -248,32 +265,57 @@ The same context options are available with `allowed?`:
 allowed? article, policy: :posts, action: :show
 ~~~
 
-### Authorization lifecycle
+### Namespaced policies
+
+*Miau* supports Rails controller namespaces
+and expects policies to follow the same namespace structure.
+
+Policy resolution respects the complete controller namespace
+and does not fall back to policies defined in unrelated namespaces.
+
+For example:
 
 ~~~ruby
-HTTP Request
-     |
-     v
-PostsController#update
-     |
-     v
-authorize!(@post)
-     |
-     v
-PostsPolicy.new
-     |
-     v
-Assign user, resource, action
-     |
-     v
-PostsPolicy#update
-     |
-     +------ true ------> Continue
-     |
-     +------ false -----> NotAuthorizedError
-     |
-     +------ missing ---> NotDefinedError
+# app/controllers/admin/posts_controller.rb
+
+module Admin
+  class PostsController < ApplicationController
+    # ...
+  end
+end
 ~~~
+
+The corresponding policy is:
+
+~~~ruby
+# app/policies/admin/posts_policy.rb
+
+module Admin
+  class PostsPolicy < ApplicationPolicy
+    def update
+      user.admin?
+    end
+  end
+end
+~~~
+
+*Miau* resolves the policy from the controller's full namespace.
+
+For example:
+
+| Controller | Policy |
+| :------    | :------ |
+| PostsController | PostsPolicy |
+| Admin::PostsController | Admin::PostsPolicy |
+| Api::V1::PostsController | Api::V1::PostsPolicy |
+
+The same convention applies when explicitly specifying a policy:
+
+~~~ruby
+authorize! @post, policy: :"admin/posts", action: :update
+~~~
+
+Policies must inherit from `ApplicationPolicy`.
 
 ## Advanced Usage
 
@@ -291,17 +333,22 @@ class ApplicationController < ActionController::Base
 end
 ~~~
 
-If an action finishes without successfully calling `authorize!`
-or authorize_controller!,
-*Miau* raises `Miau::AuthorizationNotPerformedError`.
-
 This helps prevent controller actions from accidentally
 skipping authorization.
 
-Verification records whether at least one authorization
-succeeded during the action.
-It does not track individual resources
-or guarantee that every operation was authorized.
+It does not track individual resources, authorization calls,
+or whether every operation was authorized.
+
+Verification records whether the most recent explicit authorization
+attempt completed successfully during the controller action.
+
+Each call to `authorize!` or `authorize_controller!` resets the
+verification state before evaluating its authorization context.
+
+A failed authorization attempt therefore cannot be masked by an
+earlier successful authorization.
+
+Calls to `allowed?` neither set nor reset verification state.
 
 ### Skipping verification
 
@@ -368,35 +415,29 @@ class AdminPolicy < ApplicationPolicy
 end
 ~~~
 
-*Miau* evaluates this method before the controller action executes.
+`authorize_controller!` always executes the policy's public
+`controller` method, regardless of the current request action.
+
+The policy still receives the current request action
+through its `action` attribute.
+
+A successful check marks authorization as performed,
+so it also satisfies `verify_authorized`.
 
 Controller-wide authorization can be combined
 with action-specific authorization when needed.
 
 ## Reusable Authorization Rules
 
-When multiple actions share the same authorization rule,
-*Miau* allows you to reuse policy methods.
+When multiple authorization actions share the same rules,
+*Miau* provides the `miau` helper to avoid duplication.
 
-Instead of duplicating methods:
+The helper generates authorization methods
+that reuse existing policy methods.
 
-~~~ruby
-class PostsPolicy < ApplicationPolicy
-  def new
-    user.admin? && Time.current.monday?
-  end
+### Share rules between actions
 
-  def create
-    user.admin? && Time.current.monday?
-  end
-
-  def edit
-    user.admin? && Time.current.monday?
-  end
-end
-~~~
-
-Use the `miau` helper:
+Use `miau` to associate multiple actions with the same condition:
 
 ~~~ruby
 class PostsPolicy < ApplicationPolicy
@@ -410,7 +451,9 @@ end
 
 Both `create` and `edit` now use the authorization rule defined by `new`.
 
-You can also associate multiple methods with one action:
+### Combine multiple conditions
+
+You can also define an action that requires multiple conditions:
 
 ~~~ruby
 class PostsPolicy < ApplicationPolicy
@@ -426,10 +469,61 @@ class PostsPolicy < ApplicationPolicy
 end
 ~~~
 
-All registered conditions must return truthy values
-for authorization to succeed.
+All conditions must return truthy values for authorization to succeed.
 
-## Plain Old Ruby Objects (PORO)
+Conditions are evaluated in declaration order.
+Evaluation stops as soon as one returns a falsy value.
+
+Generated actions are ordinary public instance methods
+and can be used like any other policy method.
+
+The `miau` helper follows the signature:
+
+~~~ruby
+miau(actions, conditions)
+~~~
+
+It does not introduce a separate authorization DSL.
+It simply generates methods that combine existing Ruby methods.
+
+## Security considerations
+
+*Miau* distinguishes between authorization checks
+and authorization enforcement.
+
+- `allowed?` evaluates a policy and returns a boolean.
+- `authorize!` enforces the authorization decision
+  by raising `Miau::NotAuthorizedError` when access is denied.
+- Undefined policies and authorization actions raise `Miau::NotDefinedError`.
+- Invalid policy classes raise `Miau::NotDefinedError`.
+- Policy instances are created independently for each authorization check.
+- `verify_authorized` can be used to detect controller actions
+  that did not successfully perform authorization.
+
+Actions inherited from parent policies or supplied by included
+modules are supported.
+
+Private and protected methods cannot be used as authorization actions.
+
+A successful authorization check establishes permission
+only for the specific authorization action and resource evaluated.
+
+Applications are responsible for ensuring that the correct
+resource and action are authorized at every trusted
+server-side entry point.
+
+`verify_authorized` is a verification safeguard, not an authorization
+mechanism by itself.
+
+It only verifies that a successful explicit authorization call
+was recorded. It cannot determine whether the correct resource
+or authorization action was checked.
+
+View-level checks using `allowed?` are intended for
+conditional rendering and must never replace server-side
+authorization enforcement.
+
+## Philosophy
 
 *Miau* policies are ordinary Ruby objects.
 
@@ -444,35 +538,6 @@ This means you can use familiar Ruby features:
 
 There is no complicated DSL or centralized permission configuration.
 
-## Security considerations
-
-*Miau* distinguishes between authorization checks
-and authorization enforcement.
-
-- `allowed?` evaluates a policy and returns a boolean.
-- `authorize!` enforces the authorization decision
-  by raising `Miau::NotAuthorizedError` when access is denied.
-- Undefined policies and authorization actions raise `Miau::NotDefinedError`.
-- Invalid policy classes raise `Miau::NotDefinedError`.
-- Policy actions must be public methods.
-- Policy instances are created independently for each authorization check.
-- `verify_authorized` can be used to detect controller actions
-  that did not successfully perform authorization.
-
-A successful authorization check only establishes permission
-for the policy action and resource that were evaluated.
-
-Applications remain responsible for ensuring that
-the correct resource and action are authorized.
-
-Authorization checks should always be enforced in controllers
-or another trusted server-side boundary.
-
-Conditional view rendering with `allowed?` is NOT a substitute
-for authorization enforcement.
-
-## Philosophy
-
 *Miau* is built around a simple idea:
 
 **Authorization should be explicit, predictable, and easy to understand.**
@@ -484,14 +549,10 @@ Simple policies. Explicit rules. No unnecessary magic.
 
 ## Compatibility
 
-| Version | Rails |
+| Miau Version | Rails requirement |
 | :----   | :---- |
-| 2.+     | 8+    |
-| 1.1.16  | Older versions |
-
-Version 2.0 introduces the following breaking changes:
-
-- `authorize?` renamed to `allowed?`
+| 2.x     | >= 8.1 |
+| 1.1.16  | Earlier Rails versions |
 
 ## License
 

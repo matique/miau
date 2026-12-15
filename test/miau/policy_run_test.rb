@@ -1,94 +1,68 @@
 require "test_helper"
 
 describe Miau::PolicyRun do
-  let(:policy) { PostsPolicy.new }
-  let(:check) do
-    ->(action) { Miau::PolicyRun.execute(:user, :post, policy, action) }
+  let(:user) { :user }
+  let(:resource) { :post }
+
+  def build_context(controller: :posts, action: :si)
+    Miau::Context.new(
+      resource: resource,
+      controller: controller,
+      action: action
+    )
   end
 
-  it "assigns policy context" do
-    check.call(:si)
-    assert_equal [:user, :post, :si],
-      [policy.user, policy.resource, policy.action]
+  it "assigns policy attributes" do
+    context = build_context
+
+    assert Miau::PolicyRun.execute(user, context)
+
+    assert_equal user, context.policy.user
+    assert_equal resource, context.policy.resource
+    assert_equal :si, context.policy.action
   end
 
-  it "returns authorization result" do
-    assert check.call(:si)
-    refute check.call(:no)
-  end
-
-  it "rejects invalid actions" do
+  it "returns boolean results" do
     [
-      [:unknown, Miau::NotDefinedError],
-      [:to_s, Miau::NotDefinedError],
-      [:class, Miau::NotDefinedError],
-      [:object_id, Miau::NotDefinedError],
-      [nil, ArgumentError]
-    ].each do |action, error|
-      assert_raises(error) { check.call(action) }
+      [true, true],
+      [false, false],
+      [nil, false],
+      [:allowed, true]
+    ].each do |value, expected|
+      context = build_context
+      context.policy.define_singleton_method(:si) { value }
+
+      assert_equal expected, Miau::PolicyRun.execute(user, context)
     end
   end
 
-  it "supports inherited policy actions" do
-    assert Miau::PolicyRun.execute(
-      :user, :post, InheritedPostsPolicy.new, :si
+  it "denies unauthorized actions and propagates exceptions" do
+    refute Miau::PolicyRun.execute(
+      user,
+      build_context(controller: :denied_posts, action: :show)
     )
-  end
 
-  it "rejects private policy actions" do
-    policy = Class.new(ApplicationPolicy) do
-      private
+    context = build_context
 
-      def restricted
-        true
-      end
-    end.new
-
-    assert_raises(Miau::NotDefinedError) do
-      Miau::PolicyRun.execute(:user, :post, policy, :restricted)
-    end
-  end
-
-  it "does not modify policy context for invalid actions" do
-    [nil, :unknown].each do |action|
-      assert_raises(action ? Miau::NotDefinedError : ArgumentError) do
-        check.call(action)
-      end
-
-      assert_equal [nil, nil, nil],
-        [policy.user, policy.resource, policy.action]
-    end
-  end
-
-  it "supports inherited generated authorization actions" do
-    assert Miau::PolicyRun.execute(
-      :user,
-      :post,
-      InheritedPostsPolicy.new,
-      :asi
-    )
-  end
-
-  it "executes generated authorization actions" do
-    klass = Class.new(ApplicationPolicy) do
-      def first? = true
-      def second? = true
-
-      miau :combined, %i[first? second?]
+    context.policy.define_singleton_method(:si) do
+      raise ArgumentError, "policy failure"
     end
 
-    assert Miau::PolicyRun.execute(:user, :post, klass.new, :combined)
-  end
-
-  it "rejects invalid policy objects" do
-    assert_raises(Miau::NotDefinedError) do
-      Miau::PolicyRun.execute(:user, :post, Object.new, :show)
+    error = assert_raises(ArgumentError) do
+      Miau::PolicyRun.execute(user, context)
     end
+
+    assert_equal "policy failure", error.message
   end
 
-  it "supports actions defined in included modules" do
-    assert Miau::PolicyRun.execute(
-      :user, :post, ModulePostsPolicy.new, :shared_action
-    )
+  it "creates independent policy instances" do
+    first = build_context
+    second = build_context
+
+    refute_same first.policy, second.policy
+
+    first.policy.user = :admin
+
+    assert_nil second.policy.user
   end
 end

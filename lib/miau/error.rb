@@ -1,5 +1,6 @@
 module Miau
   class Error < StandardError; end
+
   class AuthorizationNotPerformedError < Error; end
   class NotAuthorizedError < Error; end
   class NotDefinedError < Error; end
@@ -7,7 +8,17 @@ module Miau
 
   def self.raise_no_action(policy, action)
     raise NotDefinedError,
-      "missing authorization action: #{policy.class}##{action}"
+      "missing authorization action: #{policy}##{action}"
+  end
+
+  def self.raise_missing_policy(controller)
+    raise NotDefinedError,
+      "missing policy: #{controller.to_s.camelize}Policy"
+  end
+
+  def self.raise_invalid_policy(name)
+    raise NotDefinedError,
+      "invalid policy: #{name} must inherit from ApplicationPolicy"
   end
 
   private
@@ -15,16 +26,6 @@ module Miau
   def raise_authorization(controller, action)
     raise NotAuthorizedError,
       "not authorized: #{controller}##{action}"
-  end
-
-  def raise_missing_policy(controller)
-    raise NotDefinedError,
-      "missing policy: #{controller.to_s.camelize}Policy"
-  end
-
-  def raise_invalid_policy(name)
-    raise NotDefinedError,
-      "invalid policy: #{name} must inherit from ApplicationPolicy"
   end
 
   def raise_not_performed

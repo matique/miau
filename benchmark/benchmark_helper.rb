@@ -1,8 +1,9 @@
-require "rails"
 require "bundler/setup"
+require "rails"
 require "miau"
 require "benchmark/ips"
 require "memory_profiler"
+require "rbconfig"
 
 User = Struct.new(:id)
 Post = Struct.new(:user, :editable)
@@ -35,17 +36,19 @@ def build_policy
   end
 end
 
-puts "Ruby:         #{RUBY_DESCRIPTION}"
-puts "Rails:        #{Rails.version}"
+puts "Ruby:          #{RUBY_DESCRIPTION}"
+puts "Rails:         #{Rails.version}"
 puts "ActiveSupport: #{ActiveSupport.version}"
-puts "Platform:     #{RUBY_PLATFORM}"
-puts "CPU:          #{RbConfig::CONFIG["host_cpu"]}"
-puts "OS:           #{RbConfig::CONFIG["host_os"]}"
-puts "YJIT:         #{RubyVM::YJIT.enabled?}" if defined?(RubyVM::YJIT)
-puts "MIAU:         #{Miau::VERSION}"
+puts "Platform:      #{RUBY_PLATFORM}"
+puts "CPU:           #{RbConfig::CONFIG["host_cpu"]}"
+puts "OS:            #{RbConfig::CONFIG["host_os"]}"
+puts "YJIT:          #{RubyVM::YJIT.enabled?}" if defined?(RubyVM::YJIT)
+puts "MIAU:          #{Miau::VERSION}"
 
 cpu = File.readlines("/proc/cpuinfo")
   .find { |line| line.start_with?("model name") }
-  &.split(":", 2)&.last&.strip
+  &.split(":", 2)
+  &.last
+  &.strip
 
-puts "CPU model:    #{cpu || "Unknown"}"
+puts "CPU model:     #{cpu || "Unknown"}"

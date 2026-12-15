@@ -1,10 +1,12 @@
 require "active_support/concern"
 require "active_support/core_ext/string/inflections"
-require "active_support/core_ext/object/blank"
 
 require "miau/error"
 require "miau/application_policy"
-require "miau/authorization"
-require "miau/policy"
+require "miau/context"
 require "miau/policy_run"
+require "miau/authorization"
 require "miau/version"
+
+module Miau
+end

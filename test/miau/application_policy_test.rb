@@ -3,41 +3,80 @@ require "test_helper"
 describe ApplicationPolicy do
   let(:policy) { PostsPolicy.new }
 
-  it "exposes user, resource and action" do
+  it "exposes independent attributes" do
     {user: :user, resource: :post, action: :show}.each do |attribute, value|
       policy.public_send(:"#{attribute}=", value)
       assert_equal value, policy.public_send(attribute)
     end
+
+    first, second = PostsPolicy.new, PostsPolicy.new
+    first.user = :admin
+
+    assert_nil second.user
   end
 
-  it "supports authorization methods and aliases" do
+  it "supports generated actions and inheritance" do
     assert policy.si
     assert policy.asi
     assert policy.bsi
     assert InheritedPostsPolicy.new.si
-  end
-
-  it "supports multiple methods for one action" do
     refute policy.sino
   end
 
-  it "evaluates all methods for generated actions" do
+  it "evaluates conditions with short-circuiting" do
+    calls = []
+
     klass = Class.new(ApplicationPolicy) do
+      define_method(:first?) do
+        calls << :first
+        false
+      end
+      define_method(:second?) do
+        calls << :second
+        true
+      end
+
       miau :combined, %i[first? second?]
     end
 
-    instance = klass.new
-    instance.define_singleton_method(:first?) { true }
-    instance.define_singleton_method(:second?) { false }
-
-    refute instance.combined
+    refute klass.new.combined
+    assert_equal [:first], calls
   end
 
-  it "raises when an action is already defined" do
-    assert_raises(Miau::OverwriteError) { PostsPolicy.miau(:si, :no) }
+  it "supports inherited public conditions" do
+    parent = Class.new(ApplicationPolicy) do
+      def allowed? = true
+    end
+
+    klass = Class.new(parent) do
+      miau :show, :allowed?
+    end
+
+    assert klass.new.show
   end
 
-  it "does not overwrite inherited methods" do
+  it "rejects invalid definitions" do
+    [
+      [[], :si],
+      [:show, []],
+      [%i[show show], :si],
+      [:show, %i[si si]],
+      [:show, :show],
+      [123, :si],
+      [:show, Object.new],
+      [:show, nil]
+    ].each do |actions, conditions|
+      assert_raises(ArgumentError) do
+        ApplicationPolicy.miau(actions, conditions)
+      end
+    end
+  end
+
+  it "prevents overwriting existing methods" do
+    assert_raises(Miau::OverwriteError) do
+      PostsPolicy.miau(:si, :no)
+    end
+
     %i[public private protected].each do |visibility|
       parent = Class.new(ApplicationPolicy) do
         define_method(:restricted) { true }
@@ -50,65 +89,16 @@ describe ApplicationPolicy do
     end
   end
 
-  it "keeps policy attributes independent" do
-    first, second = PostsPolicy.new, PostsPolicy.new
-    first.user = :admin
-
-    assert_nil second.user
-  end
-
-  it "rejects invalid action or method lists" do
-    [
-      [[], :si],
-      [:custom, []],
-      [%i[custom custom], :si]
-    ].each do |actions, methods|
-      assert_raises(ArgumentError) do
-        ApplicationPolicy.miau(actions, methods)
-      end
-    end
-  end
-
-  it "does not allow generated actions to call non-public methods" do
+  it "rejects non-public conditions at execution time" do
     %i[private protected].each do |visibility|
       klass = Class.new(ApplicationPolicy) do
         define_method(:restricted?) { true }
         send(visibility, :restricted?)
+
         miau :show, :restricted?
       end
 
       assert_raises(NoMethodError) { klass.new.show }
     end
-  end
-
-  it "short-circuits generated methods" do
-    calls = []
-
-    klass = Class.new(ApplicationPolicy) do
-      define_method(:first?) {
-        calls << :first
-        false
-      }
-      define_method(:second?) {
-        calls << :second
-        true
-      }
-      miau :combined, %i[first? second?]
-    end
-
-    refute klass.new.combined
-    assert_equal [:first], calls
-  end
-
-  it "supports inherited public methods in generated actions" do
-    parent = Class.new(ApplicationPolicy) do
-      def allowed? = true
-    end
-
-    klass = Class.new(parent) do
-      miau :show, :allowed?
-    end
-
-    assert klass.new.show
   end
 end

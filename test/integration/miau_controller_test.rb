@@ -21,8 +21,9 @@ class MiauControllerTest < ActiveSupport::TestCase
     controller = TestController.new
 
     assert controller.authorize_controller!
+    assert controller.miau_authorization_performed?
+    assert_nil controller.verify_authorized
 
     assert_equal :index, UsersPolicy.last_action
-    assert controller.miau_authorization_performed?
   end
 end

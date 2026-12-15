@@ -2,6 +2,12 @@ require_relative "benchmark_helper"
 
 POLICY = build_policy
 
+CONTEXT = Miau::Context.new(
+  resource: POST,
+  controller: "posts",
+  action: :update
+)
+
 Benchmark.ips do |x|
   x.config(time: 10, warmup: 5)
 
@@ -22,7 +28,17 @@ Benchmark.ips do |x|
   end
 
   x.report("PolicyRun.execute") do
-    Miau::PolicyRun.execute(USER, POST, PostsPolicy.new, :update)
+    Miau::PolicyRun.execute(USER, CONTEXT)
+  end
+
+  x.report("Context + PolicyRun") do
+    context = Miau::Context.new(
+      resource: POST,
+      controller: "posts",
+      action: :update
+    )
+
+    Miau::PolicyRun.execute(USER, context)
   end
 
   x.compare!

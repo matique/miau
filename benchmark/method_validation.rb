@@ -30,6 +30,24 @@ def superclass_validation(policy, action)
   false
 end
 
+module PolicyPermissions
+  def update
+    true
+  end
+end
+
+class ModularPolicy < ApplicationPolicy
+  include PolicyPermissions
+end
+
+MODULAR_POLICY = ModularPolicy.new
+
+raise "Ancestors lookup failed" unless
+  ancestors_validation(MODULAR_POLICY, :update)
+
+raise "Superclass lookup unexpectedly succeeded" if
+  superclass_validation(MODULAR_POLICY, :update)
+
 Benchmark.ips do |x|
   x.config(time: 5, warmup: 2)
 

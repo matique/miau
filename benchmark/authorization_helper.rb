@@ -1,5 +1,4 @@
 require_relative "benchmark_helper"
-require "active_support/core_ext/object/blank"
 
 class PostsController
   include Miau

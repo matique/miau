@@ -1,4 +1,3 @@
-require_relative "benchmark_helper"
 require_relative "authorization_helper"
 
 CONTROLLER.authorize!(POST, action: :update)

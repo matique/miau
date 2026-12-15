@@ -5,36 +5,18 @@ module Miau
     helper_method :allowed? if respond_to?(:helper_method)
   end
 
-  def authorize!(resource = nil, **context)
-    controller, action = miau_context(**context)
-
-    unless perform_authorization(resource, controller, action)
-      raise_authorization(controller, action)
-    end
-
-    @_miau_authorization_performed = true
+  def authorize!(...)
+    @_miau_authorization_performed = false
+    authorize_context!(new_context(...))
   end
 
-  def allowed?(resource = nil, policy: nil, action: nil)
-    perform_authorization(
-      resource,
-      *miau_context(policy:, action:)
-    )
+  def allowed?(...)
+    perform_authorization(new_context(...))
   end
 
   def authorize_controller!
-    controller, action = miau_context
-    bool = perform_authorization(
-      nil,
-      controller,
-      :controller,
-      context_action: action
-    )
-    unless bool
-      raise_authorization(controller, action)
-    end
-
-    @_miau_authorization_performed = true
+    @_miau_authorization_performed = false
+    authorize_context!(new_context(run: :controller))
   end
 
   def verify_authorized
@@ -47,14 +29,25 @@ module Miau
 
   private
 
-  def miau_context(policy: nil, action: nil)
-    controller = policy.presence || params[:controller]
-    action = action.presence || params[:action]
+  # resource_arg = nil, resource: resource_arg, policy: nil,
+  def new_context(resource = nil, policy: nil, action: nil, run: nil)
+    Context.new(
+      resource: resource,
+      controller: policy.nil? ? params[:controller] : policy,
+      action: action.nil? ? params[:action] : action,
+      run: run
+    )
+  end
 
-    unless controller.present? && action.present?
-      raise Miau::NotDefinedError, "missing authorization context"
+  def perform_authorization(context)
+    PolicyRun.execute(miau_user, context)
+  end
+
+  def authorize_context!(context)
+    unless perform_authorization(context)
+      raise_authorization(context.controller, context.action)
     end
 
-    [controller.to_s.to_sym, action.to_s.to_sym]
+    @_miau_authorization_performed = true
   end
 end

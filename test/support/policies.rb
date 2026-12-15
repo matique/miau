@@ -61,3 +61,21 @@ class UsersPolicy < ApplicationPolicy
     true
   end
 end
+
+module Admin
+  class PostsPolicy < ApplicationPolicy
+    def update
+      user == :admin
+    end
+  end
+end
+
+module Api
+  module V1
+    class PostsPolicy < ApplicationPolicy
+      def index
+        true
+      end
+    end
+  end
+end
