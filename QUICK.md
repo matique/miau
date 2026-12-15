@@ -123,7 +123,6 @@ Namespaced policies follow the controller namespace:
 | Controller  |    Policy |
 | :---------- | :------- |
 | PostsController        | PostsPolicy        |
-| PostsController        | PostsPolicy        |
 | Admin::PostsController | Admin::PostsPolicy |
 
 ## Controller-wide authorization
@@ -134,6 +133,7 @@ To apply one authorization rule to every action in a controller:
 class AdminController < ApplicationController
   before_action :authorize_controller!
 end
+~~~
 
 Define the corresponding policy method:
 
@@ -161,7 +161,7 @@ Actions that intentionally skip authorization can exclude this callback:
 
 ~~~ruby
 skip_after_action :verify_authorized, only: :index
-~~~ruby
+~~~
 
 Verification detects whether a successful explicit authorization
 was performed.
