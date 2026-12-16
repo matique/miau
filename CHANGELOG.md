@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.0.1 - 2026-12-16
+### Corrected
+- authorize_controller!: action contains expected value
+
 ## 2.0.0 - 2026-12-06
 
 ### Breaking
